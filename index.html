@@ -65,8 +65,8 @@
   html:has(body.sheet-open), body.sheet-open { background: #121314; }
   #dim { position: fixed; inset: 0; z-index: 3; display: none; }
   body.sheet-open #dim { display: block; }
-  #sheet {
-    position: fixed; z-index: 4; left: 50%; top: calc(50% - 82px); width: 320px;
+  .sheet {
+    position: fixed; z-index: 4; left: 50%; top: calc(50% - 82px); width: 320px; margin-top: var(--mt, 0px);
     transform: translateX(-50%) scale(1.06); opacity: 0; pointer-events: none;
     transition: opacity .2s, transform .2s;
     padding: 16px; border-radius: 36px;
@@ -74,8 +74,8 @@
     box-shadow: inset 0 0 0 1px rgba(255,255,255,.07), 0 20px 50px rgba(0,0,0,.5);
     display: flex; flex-direction: column; gap: 9px;
   }
-  body.sheet-open #sheet { opacity: 1; transform: translateX(-50%) scale(1); pointer-events: auto; }
-  #sheet button {
+  body.sheet-open .sheet.cur { opacity: 1; transform: translateX(-50%) scale(1); pointer-events: auto; }
+  .sheet button {
     width: 100%; height: 48px; border-radius: 24px; font-size: 20px; font-weight: 600; white-space: nowrap;
     background: rgba(110,108,112,.42); letter-spacing: -0.2px;
   }
@@ -158,10 +158,17 @@
 </div>
 
 <div id="dim"></div>
-<div id="sheet" role="dialog">
+<div id="sheet" class="sheet" role="dialog">
   <button id="sendReq">Send Request</button>
   <button id="passcode">Enter Screen Time Passcode</button>
   <button id="cancel">Cancel</button>
+</div>
+
+<div id="approve" class="sheet" role="dialog" style="--mt:-28px">
+  <button class="appr" data-msg="Approved for 15 minutes">Approve for 15 minutes</button>
+  <button class="appr" data-msg="Approved for an hour">Approve for an hour</button>
+  <button class="appr" data-msg="Approved all day">Approve all day</button>
+  <button id="acancel">Cancel</button>
 </div>
 
 <div id="pass" aria-hidden="true">
@@ -230,9 +237,12 @@
     toast.classList.add("show"); clearTimeout(t);
     t = setTimeout(function () { toast.classList.remove("show"); }, 2200);
   }
-  function openSheet() { document.body.classList.add("sheet-open"); }
+  function openSheet(id) {
+    [].forEach.call(document.querySelectorAll(".sheet"), function (el) { el.classList.toggle("cur", el.id === (id || "sheet")); });
+    document.body.classList.add("sheet-open");
+  }
   function closeSheet() { document.body.classList.remove("sheet-open"); }
-  more.addEventListener("click", openSheet);
+  more.addEventListener("click", function () { openSheet("sheet"); });
   document.getElementById("sendReq").addEventListener("click", function () {
     closeSheet(); setTimeout(showToast, 250);
   });
@@ -249,10 +259,11 @@
       count++; drawDots();
       if (count === 4) {
         busy = true;
+        // Any 4 digits "work": close the keypad and show the approve options.
         setTimeout(function () {
-          dots.classList.add("shake");
-          setTimeout(function () { dots.classList.remove("shake"); count = 0; drawDots(); busy = false; }, 450);
-        }, 150);
+          pass.classList.remove("open"); openSheet("approve");
+          setTimeout(function () { count = 0; drawDots(); busy = false; }, 400);
+        }, 200);
       }
     });
   });
@@ -264,6 +275,16 @@
   });
   document.getElementById("cancel").addEventListener("click", closeSheet);
   document.getElementById("dim").addEventListener("click", closeSheet);
+  document.getElementById("acancel").addEventListener("click", closeSheet);
+  [].forEach.call(document.querySelectorAll("#approve .appr"), function (b) {
+    b.addEventListener("click", function () {
+      closeSheet();
+      toast.innerHTML = b.getAttribute("data-msg");
+      setTimeout(showToast, 250);
+    });
+  });
+  var toastDefault = toast.innerHTML;
+  document.getElementById("sendReq").addEventListener("click", function () { toast.innerHTML = toastDefault; }, true);
 
   // Setup screen: in Safari only, and not after "Continue" (?go)
   if (standalone || params.has("go")) {
