@@ -18,6 +18,15 @@
 </style>
 <script>
   var DEFAULT_APP_NAME = "Disney+";
+  // After "Approve...", open the real app (app link, then website if the app isn't installed).
+  // Keys are the app name in lower case without spaces.
+  var APPS = {
+    "disney+":   ["disneyplus://", "https://www.disneyplus.com"],
+    "disneyplus":["disneyplus://", "https://www.disneyplus.com"],
+    "youtube":   ["youtube://",    "https://www.youtube.com"],
+    "netflix":   ["nflx://",       "https://www.netflix.com"],
+    "roblox":    ["roblox://",     "https://www.roblox.com"]
+  };
 </script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -279,8 +288,17 @@
   [].forEach.call(document.querySelectorAll("#approve .appr"), function (b) {
     b.addEventListener("click", function () {
       closeSheet();
-      toast.innerHTML = b.getAttribute("data-msg");
-      setTimeout(showToast, 250);
+      var app = APPS[name.toLowerCase().replace(/\s+/g, "")];
+      if (!app) { toast.innerHTML = b.getAttribute("data-msg"); setTimeout(showToast, 250); return; }
+      // Open the real app; if it isn't installed, open its website instead.
+      var left = false;
+      function gone() { if (document.hidden) left = true; }
+      document.addEventListener("visibilitychange", gone);
+      setTimeout(function () { location.href = app[0]; }, 200);
+      setTimeout(function () {
+        document.removeEventListener("visibilitychange", gone);
+        if (!left && !document.hidden) location.href = app[1];
+      }, 1800);
     });
   });
   var toastDefault = toast.innerHTML;
