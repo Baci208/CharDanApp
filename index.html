@@ -80,6 +80,46 @@
     background: rgba(110,108,112,.42); letter-spacing: -0.2px;
   }
 
+  /* Passcode screen */
+  #pass {
+    position: fixed; inset: 0; z-index: 6; background: #17181b;
+    transform: translateY(100%); transition: transform .35s cubic-bezier(.2,.8,.2,1);
+  }
+  #pass.open { transform: translateY(0); }
+  #pclose {
+    position: absolute; right: 18px; top: calc(max(env(safe-area-inset-top), 20px) + 20px);
+    width: 44px; height: 44px; border-radius: 22px; padding: 0;
+    background: rgba(120,120,128,.36); display: flex; align-items: center; justify-content: center;
+  }
+  #ptitle {
+    position: absolute; left: 0; right: 0; top: 37%; text-align: center;
+    font-size: 21px; font-weight: 600; letter-spacing: -0.2px; margin: 0;
+  }
+  #dots { position: absolute; left: 0; right: 0; top: calc(37% + 50px); display: flex; justify-content: center; gap: 27px; }
+  #dots span { width: 16px; height: 16px; border-radius: 50%; border: 1.6px solid #fff; transition: background .1s; }
+  #dots span.on { background: #fff; }
+  #dots.shake { animation: shake .45s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); } 15% { transform: translateX(-16px); } 30% { transform: translateX(14px); }
+    45% { transform: translateX(-10px); } 60% { transform: translateX(8px); } 75% { transform: translateX(-4px); }
+  }
+  #pad {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    background: #2a2a2d; border-radius: 16px 16px 0 0;
+    padding: 8px 6px calc(max(env(safe-area-inset-bottom), 16px) + 40px);
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  }
+  #pad button {
+    width: auto; height: 47px; border-radius: 9px; background: #636366;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 25px; font-weight: 400; line-height: 1; padding: 0; transition: none;
+  }
+  #pad button small { font-size: 10px; font-weight: 700; letter-spacing: 2px; margin-top: 1px; margin-left: 2px; }
+  #pad button.press { background: #8e8e93; }
+  #pad button.blank { visibility: hidden; }
+  #pad button.del { background: transparent; }
+  #pad button.del.press { background: #636366; }
+
   /* Setup screen: only shown when opened in Safari (never from the home screen icon) */
   #setup {
     position: fixed; inset: 0; background: #202326; z-index: 5; overflow-y: auto;
@@ -122,6 +162,30 @@
   <button id="sendReq">Send Request</button>
   <button id="passcode">Enter Screen Time Passcode</button>
   <button id="cancel">Cancel</button>
+</div>
+
+<div id="pass" aria-hidden="true">
+  <button id="pclose" aria-label="Close">
+    <svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 3 L15 15 M15 3 L3 15" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>
+  </button>
+  <p id="ptitle">Enter Screen Time Passcode</p>
+  <div id="dots"><span></span><span></span><span></span><span></span></div>
+  <div id="pad">
+    <button class="key" data-d="1">1</button>
+    <button class="key" data-d="2">2<small>ABC</small></button>
+    <button class="key" data-d="3">3<small>DEF</small></button>
+    <button class="key" data-d="4">4<small>GHI</small></button>
+    <button class="key" data-d="5">5<small>JKL</small></button>
+    <button class="key" data-d="6">6<small>MNO</small></button>
+    <button class="key" data-d="7">7<small>PQRS</small></button>
+    <button class="key" data-d="8">8<small>TUV</small></button>
+    <button class="key" data-d="9">9<small>WXYZ</small></button>
+    <button class="blank" tabindex="-1"></button>
+    <button class="key" data-d="0">0</button>
+    <button class="del" aria-label="Delete">
+      <svg width="30" height="22" viewBox="0 0 30 22"><path d="M9.5 2 H26 a2.5 2.5 0 0 1 2.5 2.5 v13 a2.5 2.5 0 0 1 -2.5 2.5 H9.5 L1.8 11 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 7 L22 15 M22 7 L14 15" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>
+    </button>
+  </div>
 </div>
 
 <div id="setup">
@@ -172,7 +236,32 @@
   document.getElementById("sendReq").addEventListener("click", function () {
     closeSheet(); setTimeout(showToast, 250);
   });
-  document.getElementById("passcode").addEventListener("click", closeSheet);
+  // Passcode screen: a dead end. Nothing typed is saved or sent; it only counts digits.
+  var pass = document.getElementById("pass"), dots = document.getElementById("dots"), count = 0, busy = false;
+  function drawDots() { [].forEach.call(dots.children, function (d, i) { d.classList.toggle("on", i < count); }); }
+  document.getElementById("passcode").addEventListener("click", function () {
+    closeSheet(); count = 0; drawDots(); pass.classList.add("open");
+  });
+  document.getElementById("pclose").addEventListener("click", function () { pass.classList.remove("open"); });
+  [].forEach.call(document.querySelectorAll("#pad .key"), function (k) {
+    k.addEventListener("click", function () {
+      if (busy || count >= 4) return;
+      count++; drawDots();
+      if (count === 4) {
+        busy = true;
+        setTimeout(function () {
+          dots.classList.add("shake");
+          setTimeout(function () { dots.classList.remove("shake"); count = 0; drawDots(); busy = false; }, 450);
+        }, 150);
+      }
+    });
+  });
+  document.querySelector("#pad .del").addEventListener("click", function () { if (!busy && count > 0) { count--; drawDots(); } });
+  [].forEach.call(document.querySelectorAll("#pad button"), function (b) {
+    function on() { b.classList.add("press"); } function off() { b.classList.remove("press"); }
+    b.addEventListener("touchstart", on, { passive: true }); b.addEventListener("touchend", off); b.addEventListener("touchcancel", off);
+    b.addEventListener("mousedown", on); b.addEventListener("mouseup", off); b.addEventListener("mouseleave", off);
+  });
   document.getElementById("cancel").addEventListener("click", closeSheet);
   document.getElementById("dim").addEventListener("click", closeSheet);
 
